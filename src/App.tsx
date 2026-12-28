@@ -18,6 +18,7 @@ const modeLabels:Record<TimerMode, string> = {
 
 function App() {
   const sessionCompleted = useRef(false)
+  const endTime = useRef<number | null>(null)
   const [mode, setMode] = useState<TimerMode>('focus')
   const [timeLeft, setTimeLeft] = useState<number>(durations[mode])
   const [isRunning, setIsRunning] = useState<boolean>(false)
@@ -27,26 +28,33 @@ function App() {
 
   function resetTimer() {
     sessionCompleted.current = false
+    endTime.current = null
     setIsRunning(false)
     setTimeLeft(durations[mode])
   }
 
   function changeMode(newMode: TimerMode) {
     sessionCompleted.current = false
+    endTime.current = null
     setIsRunning(false)
     setMode(newMode)
     setTimeLeft(durations[newMode])
   }
 
   useEffect(() => {
-    if (!isRunning || !isRunning || sessionCompleted.current) return
-
+    if (!isRunning || sessionCompleted.current) return
+    
     const intervalId = setInterval(() => {
-      setTimeLeft((currentTime) => Math.max(currentTime - 1, 0))
-    }, 1000) 
+      if (endTime.current === null) return
+
+      setTimeLeft(Math.max(0, 
+        Math.ceil((endTime.current! - Date.now()) / 1000
+      )))
+    }, 250) 
 
     return () => clearInterval(intervalId)
   }, [isRunning])
+
 
   useEffect(() => {
     if (timeLeft !== 0 || !isRunning) return
@@ -72,14 +80,18 @@ function App() {
         <div className='bg-zinc-700 rounded-xl w-full overflow-hidden'>
           <div style={{ width: `${(durations[mode] - timeLeft) / durations[mode] * 100}%` }} className='bg-zinc-400 h-full p-2 rounded-xl'/>
         </div>
-        <p className='text-5xl font-bold'>{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}</p>
+        <p className='text-5xl font-bold'>{Math.floor(timeLeft/ 60)}:{String(timeLeft % 60).padStart(2, '0')}</p>
         <h2>{modeLabels[mode]} Session</h2>
         <p>{isRunning ? 'In progress' : 'Paused'}</p>
       </Card>
       
       <Button onClick={() => {
         if (timeLeft === 0) return
+        if (!isRunning) endTime.current = Date.now() + timeLeft * 1000
         setIsRunning(!isRunning)
+        setTimeLeft(Math.max(0, 
+          Math.ceil((endTime.current! - Date.now()) / 1000
+        )))        
       }} className='w-full max-w-md rounded-xl p-6 font-semibold bg-zinc-800 '>
         {isRunning ? 'Pause' : 'Start'}
       </Button>
